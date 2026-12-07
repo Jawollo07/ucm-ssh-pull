@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.ucm-ssh-pull/
+config.json
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_ed25519*
+*-cert.pub
