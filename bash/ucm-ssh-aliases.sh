@@ -1,4 +1,5 @@
 # UCM SSH certificate helpers
+# Works in Linux, Termux, and MobaXterm local terminal with OpenSSH.
 # Load this file from ~/.bashrc:
 #   source "$HOME/ucm-ssh-pull/bash/ucm-ssh-aliases.sh"
 
