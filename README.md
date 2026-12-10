@@ -54,11 +54,13 @@ Der Setup-Dialog fragt nach UCM-URL, API-Key, SSH-CA, Zertifikatstyp, Principals
 |---|---|
 | `python3 ucm-ssh-pull.py setup` | Erstkonfiguration und lokalen Ed25519-Key anlegen |
 | `python3 ucm-ssh-pull.py run` | Zertifikat anfordern oder bei Bedarf erneuern |
-| `python3 ucm-ssh-pull.py status` | Lokalen Zertifikatsstatus anzeigen |
+| `python3 ucm-ssh-pull.py status` | Konfiguration und tatsächlich ausgestellte Principals vergleichen |
 | `python3 ucm-ssh-pull.py watch` | Alle 15 Minuten prüfen und bei Bedarf erneuern |
 | `python3 ucm-ssh-pull.py watch --interval 300` | Prüfintervall auf 5 Minuten setzen |
 
 `watch` läuft im Vordergrund und wird mit `Ctrl+C` beendet. Es wird absichtlich kein systemd-Dienst oder Termux-Boot-Setup automatisch installiert.
+
+`run` vergleicht vor der Erneuerung auch die im Zertifikat signierten Principals mit der Konfiguration. Wurde die Principal-Liste geändert, fordert der Client automatisch ein neues Zertifikat an. `status` zeigt beide Listen getrennt. Ein von UCM mit falschen oder unvollständigen Principals ausgestelltes Zertifikat wird nicht über das bisherige Zertifikat geschrieben.
 
 ## Bash-Kommandos: ssh-root und ssh-jannik
 
