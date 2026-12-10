@@ -257,10 +257,39 @@ def read_local_certificate(config):
     return result.stdout, cert_path
 
 
+def certificate_principals(output):
+    """Return the principals actually embedded in an OpenSSH certificate."""
+    principals = []
+    in_block = False
+    for line in output.splitlines():
+        stripped = line.strip()
+        if stripped == "Principals:":
+            in_block = True
+            continue
+        if in_block:
+            if not stripped:
+                continue
+            if stripped.startswith(("Critical Options:", "Extensions:", "Valid:", "Key ID:")):
+                break
+            principals.append(stripped)
+    return principals
+
+
 def cert_needs_renewal(config):
     output, cert_path = read_local_certificate(config)
     if output is None:
         return True, "Noch kein Zertifikat vorhanden", None
+
+    configured = sorted(set(config["principals"]))
+    issued = sorted(set(certificate_principals(output)))
+    if issued != configured:
+        return (
+            True,
+            "Zertifikat-Principals weichen von der Konfiguration ab "
+            f"(Zertifikat: {', '.join(issued) or 'keine'}; "
+            f"Konfiguration: {', '.join(configured)}).",
+            cert_path,
+        )
 
     valid_to = None
     for line in output.splitlines():
@@ -314,15 +343,30 @@ def issue(config):
     except OSError:
         pass
 
-    # Validate before replacing the previous certificate.
+    # Validate the certificate and its actual principals before replacing
+    # the previous working certificate.
     try:
-        subprocess.run(
+        validation = subprocess.run(
             ["ssh-keygen", "-L", "-f", str(temp_path)],
             check=True, capture_output=True, text=True,
         )
     except subprocess.CalledProcessError as exc:
         temp_path.unlink(missing_ok=True)
         raise UCMError(f"UCM lieferte ein ungültiges SSH-Zertifikat: {exc.stderr.strip()}")
+
+    expected_principals = sorted(set(config["principals"]))
+    issued_principals = sorted(set(certificate_principals(validation.stdout)))
+    if issued_principals != expected_principals:
+        temp_path.unlink(missing_ok=True)
+        raise UCMError(
+            "UCM hat nicht alle angeforderten Principals in das Zertifikat "
+            "übernommen. Angefordert: "
+            f"{', '.join(expected_principals)}; ausgestellt: "
+            f"{', '.join(issued_principals) or 'keine'}. "
+            "Prüfe in UCM bei MAIN-SSH die Einstellung "
+            "'Allowed Principals' und erlaube dort 'admin' und 'user'. "
+            "Das bisherige Zertifikat wurde nicht überschrieben."
+        )
 
     temp_path.replace(cert_path)
     cert_id = data.get("id", "unbekannt")
@@ -351,7 +395,11 @@ def status():
     print(f"UCM:          {config['base_url']}")
     print(f"SSH-CA:       {config.get('ca_name', config['ca_id'])} (ID {config['ca_id']})")
     print(f"Typ:          {config['cert_type']}")
-    print(f"Principals:   {', '.join(config['principals'])}")
+    print(f"Principals (Config):     {', '.join(config['principals'])}")
+    if cert_path and cert_path.exists():
+        output, _ = read_local_certificate(config)
+        actual = certificate_principals(output or "")
+        print(f"Principals (Zertifikat): {', '.join(actual) or 'keine'}")
     print(f"Privater Key: {config['key_path']}")
     print(f"Zertifikat:   {cert_path}")
     print(f"Status:       {reason}")
